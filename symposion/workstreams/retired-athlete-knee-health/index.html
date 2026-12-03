@@ -910,8 +910,8 @@ function showDialog(step, ctx = {}) {
     box.appendChild(el("p", { class: "dlg-note" }, esc(personFull(w))));
     if (!ctx.sent) {
       box.appendChild(el("p", { class: "dlg-note" }, ctx.first
-        ? "Step 2 of 2. A one-time code will be emailed to the address held for you. It is valid for one day and can be used once. You will then choose your own personal passcode, which is the only passcode you need from then on."
-        : "A one-time code will be emailed to the address held for you. It is valid for one day and can be used once. Your current passcode stays valid until you use the code."));
+        ? "Step 2 of 2. A one-time code will be emailed to the address held for you. It is valid for 15 minutes and can be used once. You will then choose your own personal passcode, which is the only passcode you need from then on."
+        : "A one-time code will be emailed to the address held for you. It is valid for 15 minutes and can be used once. Your current passcode stays valid until you use the code."));
       const f = el("form", { autocomplete: "off" });
       f.innerHTML = `<div class="dlg-actions"><button class="btn live" type="submit">Email me a code</button><button class="btn quiet" type="button" data-back>Back</button></div>`;
       f.querySelector("[data-back]").onclick = () => ctx.first ? back() : showDialog("passcode", { who: w });
@@ -1527,7 +1527,7 @@ function renderMap() {
   m.appendChild(el("h2", {}, esc(OVR.title || CONTENT.overview_title || "The manuscript")));
   m.appendChild(el("p", { class: "fulltitle" }, esc(CONTENT.meta.full_title)));
   m.appendChild(el("p", { class: "lede" }, esc(OVR.lede || CONTENT.overview_lede)));
-  if (CONTENT.start && person && person.role !== "readonly") { const sb = el("section", { class: "startbox", "aria-label": "Your input" }); sb.innerHTML = `<h3>${esc(CONTENT.start.title)}</h3><p>${esc(CONTENT.start.text)}</p>`; const ids = steps().filter(x => x.kind === "tasks").flatMap(x => x.task_ids).filter(id => TASKS()[id] && TASKS()[id].kind !== "section_card"), done = ids.filter(id => TASKS()[id] && taskStatus(TASKS()[id])).length; const sbb = el("button", { class: "btn live", type: "button" }, done ? `Continue your input (${done} of ${ids.length} required answers given)` : esc(CONTENT.start.button)); sbb.onclick = () => goStep(1); sb.appendChild(sbb); m.appendChild(sb); }
+  if (CONTENT.start && person && person.role !== "readonly") { const sb = el("section", { class: "startbox", "aria-label": "Your input" }); sb.innerHTML = `<h3>${esc(CONTENT.start.title)}</h3><p>${esc(CONTENT.start.text)}</p>`; const ids = steps().filter(x => x.kind === "tasks").flatMap(x => x.task_ids).filter(id => TASKS()[id] && TASKS()[id].kind !== "section_card"), done = ids.filter(id => TASKS()[id] && taskStatus(TASKS()[id])).length; const sbb = el("button", { class: "btn live", type: "button" }, done ? `Continue your input (${done} of ${ids.length} required answers given)` : esc(CONTENT.start.button)); sbb.onclick = () => goStep((steps().find(x => x.kind === "tasks") || { n: 1 }).n); sb.appendChild(sbb); m.appendChild(sb); }
   const files = IND_LOCKED() ? [] : (CONTENT.pack || []).filter(p => !p.lead_only || LEAD_VIEW());
   if (files.length) { const fx = el("ul", { class: "pack overview-files" }); files.forEach(p => fx.appendChild(packItem(p))); m.appendChild(fx); }
   const guide = person ? (CONTENT.role_guide || {})[person.role] : "";
@@ -1936,7 +1936,7 @@ function openPdf(file, label) {
 }
 const TASKS = () => { const all = CONTENT.tasks || {}, out = {}, adm = !!person && person.role === "admin"; Object.keys(all).forEach(k => { const t = all[k]; if ((!t.lead_only || LEAD_VIEW()) && (adm || IND() || !t.reviewer_only)) out[k] = t; }); return out; };
 const taskRec = id => (state.steps[ROUTE] || {})[id] || { values: {} };
-const KIND = { review: "Section review", query: "Query to the lead reviewer", decision: "Charting decision", check: "Rehabilitation check", group: "Rehabilitation decision", code: "Independent coding", approval: "Final approval", statement: "Statement", ranking: "Research agenda", section_card: "Comments on this section", endorse: "Endorsement" };
+const KIND = { review: "Section review", query: "Query to the lead reviewer", decision: "Charting decision", check: "Rehabilitation check", group: "Rehabilitation decision", code: "Independent coding", approval: "Final approval", statement: "Statement", ranking: "Research agenda", section_card: "Comments on this section", endorse: "Endorsement", lead_check: "Before circulation" };
 function taskStatus(t) {
   const v = taskRec(t.id).values || {};
   const has = k => String(v[k] ?? "").trim() !== "";
@@ -1944,6 +1944,7 @@ function taskStatus(t) {
   if (t.kind === "ranking") { const ks = t.fields.filter(f => f.type === "select").map(f => f.key); const vs = ks.map(k => v[k]).filter(x => String(x ?? "").trim() !== ""); return vs.length === ks.length && new Set(vs).size === vs.length; }
   if (t.kind === "section_card") return t.fields.some(f => has(f.key));
   if (t.kind === "endorse") return has("endorse") && (v.endorse === t.fields[0].options[0] || has("comment"));
+  if (t.kind === "lead_check" && t.fields.some(f => f.key === "finding")) return has("finding") && (v.finding === t.fields.find(f => f.key === "finding").options[0] || has("text"));
   if (t.kind === "decision") return has("decision") && (v.decision === t.fields[0].options[0] || has("reason") || has("value"));
   if (t.kind === "check") return has("finding") && (v.finding === t.fields[0].options[0] || has("text"));
   if (t.kind === "group") return has("decision") && (v.decision === t.fields[0].options[0] || has("exceptions"));
